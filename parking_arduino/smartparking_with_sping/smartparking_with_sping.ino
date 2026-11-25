@@ -1,13 +1,15 @@
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <ESP32Servo.h>
-#include <WebServer.h>        // Built-in, no need to install
+#include <WebServer.h>
 
 // ================== CONFIG ==================
-const char* ssid = "Virinchi_2nd_2.4g";
-const char* password = "virinchi@2025";
+// Name and password for the hotspot your ESP32 will create
+const char* ap_ssid = "SmartParking_ESP32";
+const char* ap_password = "parking2026"; // Must be at least 8 characters
 
-const char* springServer = "http://10.5.48.126:8080/api/spot/update";  // Your laptop IP
+// Your laptop will almost always be assigned 192.168.4.2 by the ESP32
+const char* springServer = "http://192.168.4.2:8080/api/spot/update";  
 
 // Pins
 #define TRIG_PIN   5
@@ -26,7 +28,7 @@ void moveServoSmooth(int startAngle, int endAngle, int stepDelay = 15) {
   if (startAngle < endAngle) {
     for (int pos = startAngle; pos <= endAngle; pos += 1) {
       myservo.write(pos);
-      delay(stepDelay);           // ← Change this to control speed
+      delay(stepDelay);
     }
   } else {
     for (int pos = startAngle; pos >= endAngle; pos -= 1) {
@@ -40,10 +42,10 @@ void moveServoSmooth(int startAngle, int endAngle, int stepDelay = 15) {
 // Open gate slowly (like real parking barrier)
 void openGate() {
   Serial.println("🚪 OPENING GATE SLOWLY...");
-  moveServoSmooth(0, 90, 20);     // Slow open (20ms per degree)
-  delay(8000);                    // Keep gate open for 8 seconds (you can change)
+  moveServoSmooth(0, 90, 20);
+  delay(8000);
   Serial.println("🚪 CLOSING GATE SLOWLY...");
-  moveServoSmooth(90, 0, 25);     // Slightly slower close
+  moveServoSmooth(90, 0, 25);
   Serial.println("🚪 GATE CLOSED");
 }
 
@@ -53,7 +55,11 @@ void handleGateOpen() {
 }
 
 void sendStatusToSpring(const String& status) {
-  if (WiFi.status() != WL_CONNECTED) return;
+  // Check if your laptop is actually connected to the ESP32 hotspot
+  if (WiFi.softAPgetStationNum() == 0) {
+    Serial.println("No device connected to hotspot. Skipping HTTP POST.");
+    return;
+  }
   
   HTTPClient http;
   http.begin(springServer);
@@ -75,15 +81,15 @@ void setup() {
   pinMode(ECHO_PIN, INPUT);
 
   myservo.attach(SERVO_PIN);
-  myservo.write(0);                 // Start closed
+  myservo.write(0); // Start closed
 
-  WiFi.begin(ssid, password);
-  Serial.print("Connecting to WiFi");
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
-  }
-  Serial.println("\nWiFi Connected! IP: " + WiFi.localIP().toString());
+  // Start ESP32 as a Wi-Fi Access Point (Hotspot)
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP(ap_ssid, ap_password);
+  
+  Serial.println("\nHotspot Started!");
+  Serial.print("ESP32 IP (Use this in Python script): ");
+  Serial.println(WiFi.softAPIP()); // Always 192.168.4.1
 
   server.on("/gate/open", HTTP_GET, handleGateOpen);
   server.begin();

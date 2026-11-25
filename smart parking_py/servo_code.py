@@ -27,7 +27,7 @@ OCR_CONFIDENCE_THRESHOLD = 0.35
 PLATE_RETRY_SECONDS = 3
 
 # ESP32 Gate Control - UPDATE THIS WITH YOUR ESP32 IP
-ESP32_GATE_URL = "http://10.10.55.40:80/gate/open"   # ←←← Change to your ESP32 IP
+ESP32_GATE_URL = "http://192.168.4.1:80/gate/open"   # ←←← Change to your ESP32 IP
 
 # ===================== ARRIVAL API =====================
 def match_arrival(plate_text):

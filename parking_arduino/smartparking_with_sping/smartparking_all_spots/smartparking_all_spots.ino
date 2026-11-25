@@ -5,12 +5,12 @@
 #include <LiquidCrystal_I2C.h>
 #include <Wire.h>
 
-// ================== WiFi CONFIG ==================
-const char* ssid = "Virinchi_Guest";
-const char* password = "welcome2virinchi";
+// ================== WiFi HOTSPOT CONFIG ==================
+const char* ap_ssid = "SmartParking_ESP32";
+const char* ap_password = "parking2026";   // Must be at least 8 characters
 
-// Use this variable - Change only here if IP changes
-const char* springServer = "http://10.10.55.35:8080";   // ← current laptop IP
+// Your laptop's IP when connected to the ESP32 hotspot
+const char* springServer = "http://192.168.4.2:8080";
 
 #define NUM_SPOTS 5
 
@@ -80,8 +80,9 @@ void handleGateOpen() {
 
 // ================== IMPROVED SEND STATUS ==================
 void sendSpotStatus(int spotIndex, const String& status) {
-  if (WiFi.status() != WL_CONNECTED) {
-    Serial.println("WiFi not connected");
+  // Check if your laptop is connected to the ESP32 hotspot
+  if (WiFi.softAPgetStationNum() == 0) {
+    Serial.println("Laptop not connected to hotspot. Skipping HTTP POST.");
     return;
   }
 
@@ -133,17 +134,15 @@ void setup() {
   gateServo.write(GATE_CLOSED_ANGLE);
   Serial.println("Servo initialized on pin 12");
 
-  // WiFi
-  WiFi.begin(ssid, password);
-  Serial.print("Connecting WiFi");
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
-  }
-  Serial.println("\nWiFi Connected! IP: " + WiFi.localIP().toString());
+  // Start WiFi Hotspot (Access Point)
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP(ap_ssid, ap_password);
+  Serial.println("\nHotspot Started! ESP32 IP: " + WiFi.softAPIP().toString());
 
   lcd.clear();
-  lcd.print("WiFi Connected!");
+  lcd.print("Hotspot Ready!");
+  lcd.setCursor(0,1);
+  lcd.print(WiFi.softAPIP());
   delay(1500);
 
   server.on("/gate/open", HTTP_GET, handleGateOpen);
