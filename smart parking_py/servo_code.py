@@ -63,19 +63,33 @@ def match_arrival(plate_text):
     return None
 
 # ===================== GATE CONTROL =====================
-def open_gate():
-    """Send command to ESP32 to open the servo gate"""
+def open_gate(spot_number):
+    """Send the assigned parking spot to the ESP32 gate and LCD."""
+    if (
+        not isinstance(spot_number, str)
+        or not re.fullmatch(r"SPOT-[1-5]", spot_number)
+    ):
+        print("Invalid destination; gate will not open.")
+        return False
+
+    spot = int(spot_number.split("-")[1])
+
     try:
-        print(f"📡 Sending gate open command to ESP32...")
-        response = requests.get(ESP32_GATE_URL, timeout=10)
+        response = requests.get(
+            ESP32_GATE_URL,
+            params={"spot": spot},
+            timeout=10,
+        )
+
         if response.status_code == 200:
-            print(f"Gate open command accepted at {datetime.now().strftime('%H:%M:%S')}")
+            print(f"Gate command accepted. Welcome, go to spot {spot}.")
             return True
-        else:
-            print(f"⚠️ Gate command failed: HTTP {response.status_code}")
-            return False
-    except requests.exceptions.RequestException as e:
-        print(f"❌ Failed to connect to ESP32: {e}")
+
+        print(f"Gate command failed: HTTP {response.status_code}")
+        return False
+
+    except requests.exceptions.RequestException as error:
+        print(f"Failed to connect to ESP32: {error}")
         return False
 
 def main():
@@ -128,7 +142,7 @@ def main():
                 print(f"READ: {plate_text} (conf: {conf:.2f})")
                 arrival = match_arrival(plate_text)
                 if arrival and arrival['reservationId'] not in opened_reservations:
-                    if open_gate():
+                    if open_gate(arrival['spotNumber']):
                         opened_reservations.add(arrival['reservationId'])
 
             cv2.imshow("Smart Parking - ANPR + Gate Control", frame)

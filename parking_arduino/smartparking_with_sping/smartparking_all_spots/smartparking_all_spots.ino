@@ -51,31 +51,50 @@ void moveServoSmooth(int startAngle, int endAngle, int delayMs = 20) {
   }
 }
 
-void openMainGate() {
-  Serial.println("🚪 OPENING MAIN GATE SLOWLY...");
+void openMainGate(int spotNumber) {
+  // Keep the welcome message visible throughout the gate cycle.
   lcd.clear();
-  lcd.setCursor(0,0);
-  lcd.print("Opening Gate...");
-  
+  lcd.setCursor(0, 0);
+  lcd.print("Welcome,");
+  lcd.setCursor(0, 1);
+  lcd.print("Go to spot ");
+  lcd.print(spotNumber);
+
+  Serial.printf("Welcome, go to spot %d\n", spotNumber);
+
+  Serial.println("OPENING MAIN GATE SLOWLY...");
   moveServoSmooth(GATE_CLOSED_ANGLE, GATE_OPEN_ANGLE, 18);
+
   delay(8000);
-  
-  Serial.println("🚪 CLOSING MAIN GATE SLOWLY...");
-  lcd.clear();
-  lcd.setCursor(0,0);
-  lcd.print("Closing Gate...");
+
+  Serial.println("CLOSING MAIN GATE SLOWLY...");
   moveServoSmooth(GATE_OPEN_ANGLE, GATE_CLOSED_ANGLE, 22);
-  Serial.println("✅ MAIN GATE CLOSED");
-  
+  Serial.println("MAIN GATE CLOSED");
+
+  // Restore the existing static idle message.
   lcd.clear();
-  lcd.setCursor(0,0);
-  lcd.print("Gate Closed");
+  lcd.setCursor(0, 0);
+  lcd.print("Welcome to,");
+  lcd.setCursor(0, 1);
+  lcd.print("Virinchi Parking");
 }
 
 // ================== HTTP HANDLER ==================
 void handleGateOpen() {
+  String spotText = server.arg("spot");
+  int spotNumber = spotText.toInt();
+
+  if (!server.hasArg("spot") ||
+      spotNumber < 1 ||
+      spotNumber > NUM_SPOTS ||
+      spotText != String(spotNumber)) {
+    server.send(400, "text/plain", "A valid spot from 1 to 5 is required");
+    return;
+  }
+
+  // Reply before the blocking servo cycle to avoid a Python timeout.
   server.send(200, "text/plain", "Opening Gate");
-  openMainGate();
+  openMainGate(spotNumber);
 }
 
 // ================== IMPROVED SEND STATUS ==================
@@ -150,9 +169,9 @@ void setup() {
   Serial.println("System Ready");
 
   lcd.clear();
-  lcd.print("System Ready");
+  lcd.print("Welcome to,");
   lcd.setCursor(0,1);
-  lcd.print("Waiting for cars");
+  lcd.print("Virinchi Parking");
 }
 
 void loop() {
