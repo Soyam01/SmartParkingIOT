@@ -90,6 +90,7 @@
         .counter p:last-child { margin: 10px 0 0; color: #f9e8c9; font-size: .78rem; line-height: 1.5; }
         .message { margin: 0 0 18px; padding: 14px 18px; border-radius: 14px; color: var(--free); background: var(--free-soft); font-weight: 700; }
         .message.error { color: var(--occupied); background: var(--occupied-soft); }
+        .message.parking-full { border-left: 5px solid var(--occupied); color: #8f2e2e; background: var(--occupied-soft); }
         .route-message { display: none; margin: 0 0 18px; padding: 15px 18px; border-left: 5px solid var(--road-line); border-radius: 14px; color: var(--ink); background: #fff; box-shadow: 0 10px 25px rgba(18,42,48,.08); font-weight: 800; line-height: 1.5; overflow-wrap: anywhere; }
         .route-message.visible { display: block; }
 
@@ -137,6 +138,9 @@
 
     <div th:if="${successMessage}" class="message" th:text="${successMessage}"></div>
     <div th:if="${errorMessage}" class="message error" th:text="${errorMessage}"></div>
+    <div role="status">
+        <p id="parking-full-message" class="message parking-full" hidden>Parking is full</p>
+    </div>
     <div id="route-message" class="route-message" role="status"></div>
 
     <div class="legend" aria-label="Parking status legend">
@@ -195,6 +199,8 @@
     const eventSource = new EventSource('/api/spots/events');
     const routeMessage = document.getElementById('route-message');
     const sitePlan = document.querySelector('.site-plan');
+    const spotCards = Array.from(sitePlan.querySelectorAll('.spot'));
+    const parkingFullMessage = document.getElementById('parking-full-message');
     const road = document.querySelector('.road');
     const routeOverlay = document.getElementById('route-overlay');
     const routePath = document.getElementById('route-path');
@@ -320,14 +326,22 @@
         }
     }
 
+    function updateParkingFullMessage() {
+        parkingFullMessage.hidden = spotCards.length !== 5
+            || spotCards.some(spot => spot.dataset.status !== 'occupied');
+    }
+
+    updateParkingFullMessage();
     eventSource.addEventListener('snapshot', event => {
         JSON.parse(event.data).forEach(renderSpot);
+        updateParkingFullMessage();
         showArrival(activeArrival);
         connectionStatus.textContent = 'Live updates connected';
     });
     eventSource.addEventListener('spot-update', event => {
         const update = JSON.parse(event.data);
         renderSpot(update);
+        updateParkingFullMessage();
         showArrival(activeArrival);
         connectionStatus.textContent = 'Live updates connected';
     });
